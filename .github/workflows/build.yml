@@ -29,8 +29,16 @@ jobs:
       - name: Install Capacitor & Init Android
         run: |
           npm install
+          npm install -D @capacitor/assets sharp-cli
           npx cap init "WMS Ayat" "com.ayat.wms" --web-dir www
           npx cap add android
+
+      - name: Generate App Icon & Splash
+        run: |
+          mkdir -p resources
+          cp www/cropped-zyro-image-16.png resources/icon.png
+          npx sharp -i www/WMS.jpg -o resources/splash.png
+          npx capacitor-assets generate --android --iconBackgroundColor '#000000' --splashBackgroundColor '#14181d'
           npx cap sync android
 
       - name: Build Debug APK
