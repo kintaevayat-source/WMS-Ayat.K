@@ -20,6 +20,51 @@
     </style>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between p-3 sm:p-5">
+<!-- АНИМИРОВАННЫЙ ЭКРАН ЗАГРУЗКИ KINTAYEV AYAT WMS -->
+<div id="ayat-splash" style="position:fixed;inset:0;z-index:999999;background:radial-gradient(circle at center,#1e252d 0%,#0f1318 100%);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:40px 20px;font-family:sans-serif;color:#fff;transition:opacity 0.6s ease,visibility 0.6s ease;">
+  <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;max-width:340px;">
+    <img src="WMS.jpg" alt="WMS" style="width:100%;max-height:62vh;object-fit:contain;border-radius:16px;animation:wmsPulse 2s ease-in-out infinite;">
+    <div style="width:80%;height:6px;background:#262f3a;border-radius:10px;overflow:hidden;margin-top:18px;box-shadow:0 0 10px rgba(242,140,40,0.2);">
+      <div id="wms-bar" style="width:0%;height:100%;background:linear-gradient(90deg,#d96b14,#ff9e3d);border-radius:10px;transition:width 0.1s linear;"></div>
+    </div>
+    <div id="wms-percent" style="margin-top:10px;font-size:14px;color:#cbd5e1;letter-spacing:0.5px;">Syncing System... 0%</div>
+  </div>
+  <div style="font-size:12px;color:#94a3b8;text-align:center;line-height:1.5;">
+    v1.2.8 (Build 1124) | Kintayev Systems © 2026
+  </div>
+</div>
+<style>
+  @keyframes wmsPulse {
+    0%, 100% { transform: scale(1); filter: drop-shadow(0 0 8px rgba(242,140,40,0.25)); }
+    50% { transform: scale(1.03); filter: drop-shadow(0 0 22px rgba(242,140,40,0.65)); }
+  }
+</style>
+<script>
+  (function() {
+    let p = 0;
+    const bar = document.getElementById('wms-bar');
+    const txt = document.getElementById('wms-percent');
+    const splash = document.getElementById('ayat-splash');
+    const timer = setInterval(() => {
+      p += 4;
+      if (p >= 100) {
+        p = 100;
+        clearInterval(timer);
+        if (txt) txt.textContent = 'Syncing Complete (100%)';
+        setTimeout(() => {
+          if (splash) {
+            splash.style.opacity = '0';
+            splash.style.visibility = 'hidden';
+          }
+        }, 450);
+      } else {
+        if (txt) txt.textContent = 'Syncing System... ' + p + '%';
+      }
+      if (bar) bar.style.width = p + '%';
+    }, 80);
+  })();
+</script>
+<!-- КОНЕЦ ЭКРАНА ЗАГРУЗКИ -->
 
     <div class="max-w-md mx-auto w-full flex-1 flex flex-col">
         <!-- Шапка приложения -->
