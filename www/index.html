@@ -1,0 +1,1490 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Склад СГП — Калькулятор</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        input, select, button, textarea {
+            user-select: auto;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between p-3 sm:p-5">
+
+    <div class="max-w-md mx-auto w-full flex-1 flex flex-col">
+        <!-- Шапка приложения -->
+        <header class="flex justify-between items-center mb-3 pb-3 border-b border-slate-800">
+            <div>
+                <h1 class="text-xl font-black text-amber-400 tracking-wide uppercase flex items-center gap-2">
+                    📦 Склад СГП
+                </h1>
+                <p class="text-[10px] text-slate-400 font-medium">Учёт остатков, партий и ротации</p>
+            </div>
+            <div class="flex gap-1.5 flex-wrap justify-end">
+                <button onclick="openFormulaCalculator()" class="bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-emerald-300 text-xs px-2 py-2 rounded-xl font-semibold transition active:scale-95 flex items-center gap-1 shadow-sm" title="Калькулятор формул">
+                    <span>🧮</span> Калк
+                </button>
+                <button onclick="openDailyAuditModal()" class="bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-xs px-2 py-2 rounded-xl font-semibold transition active:scale-95 flex items-center gap-1 shadow-sm" title="Ежедневная сверка">
+                    <span>🔍</span> Сверка
+                </button>
+                <button onclick="copyAppSourceCode()" class="bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/40 text-indigo-300 text-xs px-2 py-2 rounded-xl font-semibold transition active:scale-95 flex items-center gap-1 shadow-sm" title="Скопировать код приложения в буфер для отправки">
+                    <span>📤</span> Код
+                </button>
+                <button onclick="resetShift()" class="bg-rose-950/80 hover:bg-rose-900 border border-rose-800/50 text-rose-300 text-xs px-2 py-2 rounded-xl font-semibold transition active:scale-95 flex items-center gap-1 shadow-sm" title="Сброс данных">
+                    <span>🔄</span>
+                </button>
+            </div>
+        </header>
+
+        <!-- Переключение / Управление холодильными камерами -->
+        <div class="mb-3 bg-slate-900/80 p-2.5 rounded-2xl border border-slate-800 flex flex-col gap-2">
+            <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2 flex-1 min-w-0">
+                    <span class="text-base shrink-0">❄️</span>
+                    <select id="chamberSelect" onchange="switchChamber()" class="bg-slate-950 text-amber-300 font-bold text-xs sm:text-sm p-2 rounded-xl border border-slate-800 focus:outline-none flex-1 truncate">
+                        <!-- Динамический список камер -->
+                    </select>
+                </div>
+                <button onclick="openManageChambersModal()" class="text-[11px] font-bold text-slate-300 bg-slate-800 hover:bg-slate-700 border border-slate-700/60 px-2.5 py-1.5 rounded-xl transition active:scale-95 shrink-0">
+                    ⚙️ Камеры
+                </button>
+            </div>
+
+            <!-- Компактная мини-сводка с привязкой по складам -->
+            <div id="chamberMiniSummary" class="bg-slate-950/70 rounded-xl p-2.5 border border-slate-800/80 text-xs">
+                <div class="text-[10px] uppercase font-bold text-slate-400 mb-1.5 flex justify-between items-center">
+                    <span id="summaryTitle">Содержимое камеры:</span>
+                    <span id="summaryItemsCount" class="text-amber-400">0 поз.</span>
+                </div>
+                <div id="summaryList" class="space-y-1.5 max-h-44 overflow-y-auto pr-1 mb-2">
+                    <!-- Заполняется динамически -->
+                </div>
+                <div id="totalMaterialBtnContainer" class="hidden pt-1 border-t border-slate-800 flex flex-col gap-1.5">
+                    <button onclick="copyTotalMaterialReport()" class="w-full bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-slate-950 font-black py-2 px-3 rounded-xl text-xs flex justify-center items-center gap-1.5 shadow-md active:scale-[0.98] transition uppercase tracking-wider">
+                        <span>📊</span> Скопировать общую материалку
+                    </button>
+                    <button onclick="copyChambersOccupancyReport()" class="w-full bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white font-black py-2 px-3 rounded-xl text-xs flex justify-center items-center gap-1.5 shadow-md active:scale-[0.98] transition uppercase tracking-wider">
+                        <span>📋</span> Скопировать % заполнения складов
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Выбор товара -->
+        <div class="mb-3">
+            <div class="flex justify-between items-center mb-1.5 px-0.5">
+                <label for="productSelect" class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Выберите позицию:</label>
+                <div class="flex gap-1">
+                    <button onclick="openManageProductsModal()" class="text-[11px] font-bold text-slate-300 bg-slate-800 hover:bg-slate-700 border border-slate-700/60 px-2 py-1 rounded-lg transition active:scale-95">
+                        ⚙️ Управление
+                    </button>
+                    <button onclick="openAddModal()" class="text-[11px] font-bold text-amber-400 hover:text-amber-300 transition flex items-center gap-1 bg-amber-400/10 px-2 py-1 rounded-lg border border-amber-400/20 active:scale-95">
+                        <span>+</span> Добавить
+                    </button>
+                </div>
+            </div>
+            
+            <select id="productSelect" onchange="switchProduct()" class="w-full bg-slate-900 text-white font-bold text-base sm:text-lg p-3.5 rounded-2xl border-2 border-slate-800 focus:border-amber-400 focus:outline-none transition shadow-inner">
+                <!-- Динамический список товаров -->
+            </select>
+        </div>
+
+        <!-- Карточка выбранного товара -->
+        <div class="bg-slate-900 rounded-2xl p-4 border border-slate-800/80 shadow-xl mb-4 relative overflow-hidden">
+            <div class="absolute -right-6 -top-6 w-24 h-24 bg-amber-500/5 rounded-full blur-xl pointer-events-none"></div>
+            
+            <div class="flex justify-between items-start mb-3">
+                <div>
+                    <h2 id="cardProductName" class="text-lg sm:text-xl font-black text-amber-400 leading-tight">---</h2>
+                    <span id="cardProductWeight" class="text-xs font-semibold text-slate-400 bg-slate-800 px-2.5 py-0.5 rounded-full border border-slate-700/50 inline-block mt-1">
+                        1 кор = -- кг
+                    </span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 text-center mb-3">
+                <div class="bg-slate-950/80 p-3 rounded-xl border border-slate-800/60">
+                    <span class="text-[11px] uppercase font-bold text-slate-400 block mb-1">Остаток (кор)</span>
+                    <span id="cardBoxes" class="text-xl sm:text-2xl font-black text-slate-100 tracking-tight">0</span>
+                </div>
+
+                <div class="bg-slate-950/80 p-3 rounded-xl border border-slate-800/60">
+                    <span class="text-[11px] uppercase font-bold text-slate-400 block mb-1">Вес (кг)</span>
+                    <span id="cardKg" class="text-xl sm:text-2xl font-black text-emerald-400 tracking-tight">0</span>
+                </div>
+            </div>
+
+            <!-- Блок партий товара для ротации -->
+            <div class="border-t border-slate-800/80 pt-2.5">
+                <div class="text-[10px] uppercase font-bold text-slate-400 mb-1.5 flex justify-between items-center">
+                    <span>Партии на складе (ротация):</span>
+                </div>
+                <div id="cardBatchesList" class="space-y-1 max-h-28 overflow-y-auto pr-1">
+                    <span class="text-slate-500 italic text-xs">Нет активных партий</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Поле ввода партий + Две кнопки -->
+        <div id="inputSection" class="mb-4">
+            <label for="batchInput" class="block text-xs font-semibold text-slate-400 mb-1.5 px-0.5">
+                Ввод (<span class="text-amber-300">1т 50*40 5</span>, <span class="text-amber-300">50*20</span>, <span class="text-amber-300">1.5т</span>, <span class="text-amber-300">500кг</span>):
+            </label>
+            <div class="flex flex-col gap-2">
+                <div class="relative w-full">
+                    <input type="text" id="batchInput" inputmode="text" placeholder="1т 50*40 5, 50*20 или 10" 
+                           class="w-full bg-slate-900 border-2 border-slate-800 focus:border-amber-400 p-3.5 pr-12 rounded-2xl text-lg sm:text-xl font-black text-amber-300 placeholder-slate-400 focus:outline-none transition shadow-inner">
+                    <button id="micBtn" onclick="toggleVoiceRecognition()" title="Голосовой ввод" class="absolute right-2 top-1/2 -translate-y-1/2 bg-slate-800 hover:bg-slate-700 active:scale-95 text-amber-400 w-10 h-10 rounded-xl flex items-center justify-center transition border border-slate-700">
+                        🎤
+                    </button>
+                </div>
+                
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="prepareAddOperation()" class="bg-emerald-500 hover:bg-emerald-400 active:bg-emerald-600 text-slate-950 font-black py-3 rounded-2xl text-base active:scale-95 transition shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-1">
+                        <span>+</span> ПЛЮСУЙ
+                    </button>
+                    <button onclick="prepareSubOperation()" class="bg-rose-500 hover:bg-rose-400 active:bg-rose-600 text-white font-black py-3 rounded-2xl text-base active:scale-95 transition shadow-lg shadow-rose-500/20 flex items-center justify-center gap-1">
+                        <span>−</span> МИНУСУЙ
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Заглушка для режима "Все камеры" -->
+        <div id="allChambersNotice" class="hidden mb-4 p-3 bg-amber-500/10 border border-amber-500/30 rounded-2xl text-amber-300 text-xs text-center font-medium">
+            🌐 Режим просмотра: суммарные данные и общая история по всем камерам.
+        </div>
+
+        <!-- История операций по товару -->
+        <div id="historySection" class="bg-slate-900/60 p-3 rounded-2xl border border-slate-800/60 mb-2">
+            <div class="flex justify-between items-center mb-1.5 gap-2">
+                <span id="historyTitle" class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider truncate">История движений:</span>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button onclick="copyHistoryReport()" class="text-xs font-bold text-amber-400 hover:text-amber-300 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 px-2 py-1 rounded-lg active:scale-95 transition flex items-center gap-1" title="Скопировать историю">
+                        <span>📋</span> Копировать
+                    </button>
+                    <button id="undoBtn" onclick="undoLast()" class="text-xs font-bold text-rose-400 hover:text-rose-300 active:scale-95 transition flex items-center gap-1">
+                        <span>↩</span> Отменить
+                    </button>
+                </div>
+            </div>
+            <div id="historyBox" class="flex flex-col gap-1.5 text-xs font-mono text-slate-300 min-h-[30px] max-h-36 overflow-y-auto py-0.5">
+                <span class="text-slate-400 italic font-sans text-xs">История пуста</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- МОДАЛЬНОЕ ОКНО: КАЛЬКУЛЯТОР ФОРМУЛ -->
+    <div id="formulaCalcModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+        <div class="bg-slate-900 p-5 rounded-2xl border border-slate-800 w-full max-w-sm shadow-2xl flex flex-col">
+            <div class="flex justify-between items-center mb-3">
+                <h3 class="text-base font-extrabold text-emerald-400 flex items-center gap-1.5">
+                    <span>🧮</span> Калькулятор формул
+                </h3>
+                <button onclick="closeFormulaCalculator()" class="text-slate-400 hover:text-white text-sm font-bold px-2 py-1">✕</button>
+            </div>
+            <p class="text-xs text-slate-400 mb-3">Введите формулу паллет/тонн, чтобы быстро узнать общий итог в коробках и кг.</p>
+            
+            <div class="mb-3">
+                <label class="block text-[11px] font-semibold text-slate-400 mb-1">Вес 1 коробки (кг):</label>
+                <input type="number" id="calcModalWeight" value="20" step="0.5" oninput="calculateCustomFormula()" 
+                       class="w-full bg-slate-950 border border-slate-800 p-2.5 rounded-xl text-amber-300 font-bold text-sm focus:outline-none focus:border-amber-400">
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-[11px] font-semibold text-slate-400 mb-1">Строка / Формула (напр. 1т 50*40 5):</label>
+                <input type="text" id="calcModalInput" placeholder="1т 50*40 5, 50*20 или 500кг" oninput="calculateCustomFormula()" 
+                       class="w-full bg-slate-950 border-2 border-slate-800 p-3 rounded-xl text-base font-black text-amber-300 focus:outline-none focus:border-amber-400 transition">
+            </div>
+
+            <div class="bg-slate-950 p-3.5 rounded-xl border border-slate-800/80 mb-4 space-y-2">
+                <div class="text-[10px] uppercase font-bold text-slate-400">Результат расчета:</div>
+                <div class="flex justify-between items-center text-sm border-b border-slate-900 pb-1.5">
+                    <span class="text-slate-300">Всего коробок:</span>
+                    <span id="calcModalResultBoxes" class="text-amber-300 font-mono font-black text-base">0 кор.</span>
+                </div>
+                <div class="flex justify-between items-center text-sm">
+                    <span class="text-slate-300">Общий вес:</span>
+                    <span id="calcModalResultKg" class="text-emerald-400 font-mono font-black text-base">0 кг</span>
+                </div>
+            </div>
+
+            <div class="flex gap-2">
+                <button onclick="copyCalcModalResult()" class="flex-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 py-2.5 rounded-xl font-black text-xs transition uppercase tracking-wider flex items-center justify-center gap-1">
+                    <span>📋</span> Копировать итог
+                </button>
+                <button onclick="closeFormulaCalculator()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-2.5 rounded-xl font-bold text-xs transition">
+                    Закрыть
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно ввода партии при ПЛЮСОВАНИИ -->
+    <div id="addBatchModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+        <div class="bg-slate-900 p-5 rounded-2xl border border-slate-800 w-full max-w-xs shadow-2xl flex flex-col">
+            <h3 class="text-base font-extrabold text-emerald-400 mb-1">Данные партии товара</h3>
+            <p id="addBatchPreview" class="text-xs text-slate-400 mb-3 font-mono">Объем: 0 кор.</p>
+            
+            <div class="mb-3">
+                <label class="block text-[11px] font-semibold text-slate-400 mb-1">Номер партии / Доп. инфо:</label>
+                <input type="text" id="inputBatchNumber" placeholder="напр. П-2026-09 или №45" 
+                       class="w-full bg-slate-950 border-2 border-slate-800 focus:border-amber-400 p-3 rounded-xl text-sm font-bold text-amber-300 focus:outline-none transition">
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-[11px] font-semibold text-slate-400 mb-1">Срок годности / Дата:</label>
+                <input type="text" id="inputBatchDate" placeholder="напр. до 15.10.2026" 
+                       class="w-full bg-slate-950 border-2 border-slate-800 focus:border-amber-400 p-3 rounded-xl text-sm font-bold text-amber-300 focus:outline-none transition">
+            </div>
+
+            <div class="flex gap-2">
+                <button onclick="closeAddBatchModal()" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-300 py-2.5 rounded-xl font-bold text-xs transition">
+                    Отмена
+                </button>
+                <button onclick="confirmAddOperation()" class="flex-1 bg-emerald-500 hover:bg-emerald-400 text-slate-950 py-2.5 rounded-xl font-black text-xs transition">
+                    Добавить
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно ввода назначения списания -->
+    <div id="subReasonModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+        <div class="bg-slate-900 p-5 rounded-2xl border border-slate-800 w-full max-w-xs shadow-2xl flex flex-col">
+            <h3 class="text-base font-extrabold text-rose-400 mb-1">Куда списывается товар?</h3>
+            <p id="subReasonPreview" class="text-xs text-slate-400 mb-3 font-mono">Объем: 0 кор.</p>
+            
+            <div class="mb-4">
+                <label class="block text-[11px] font-semibold text-slate-400 mb-1">Введите направление / причину:</label>
+                <input type="text" id="subReasonInput" placeholder="напр. Экспорт, брак, на точку..." 
+                       class="w-full bg-slate-950 border-2 border-slate-800 focus:border-amber-400 p-3 rounded-xl text-sm font-bold text-amber-300 focus:outline-none transition">
+            </div>
+
+            <div class="flex gap-2">
+                <button onclick="closeSubReasonModal()" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-300 py-2.5 rounded-xl font-bold text-xs transition">
+                    Отмена
+                </button>
+                <button onclick="confirmSubOperation()" class="flex-1 bg-rose-500 hover:bg-rose-400 text-white py-2.5 rounded-xl font-black text-xs transition">
+                    Списать
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно ежедневной сверки -->
+    <div id="dailyAuditModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+        <div class="bg-slate-900 p-5 rounded-2xl border border-slate-800 w-full max-w-md shadow-2xl flex flex-col max-h-[85vh]">
+            <h3 class="text-base font-extrabold text-amber-400 mb-1">Ежедневная сверка остатков</h3>
+            <p class="text-xs text-slate-400 mb-3">Введите фактическое количество (формулы паллет и тонн поддерживаются)</p>
+            
+            <div id="auditItemsList" class="overflow-y-auto flex-1 space-y-2.5 pr-1 mb-4">
+                <!-- Динамический список -->
+            </div>
+
+            <div class="flex gap-2 pt-2 border-t border-slate-800">
+                <button onclick="closeDailyAuditModal()" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-300 py-2.5 rounded-xl font-bold text-xs transition">
+                    Закрыть
+                </button>
+                <button onclick="applyDailyAudit()" class="flex-1 bg-amber-400 hover:bg-amber-300 text-slate-950 py-2.5 rounded-xl font-black text-xs transition">
+                    Зафиксировать итог
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно добавления нового товара -->
+    <div id="addModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+        <div class="bg-slate-900 p-5 rounded-2xl border border-slate-800 w-full max-w-xs shadow-2xl">
+            <h3 class="text-base font-extrabold text-amber-400 mb-3">Новая позиция товара</h3>
+            
+            <div class="mb-3">
+                <label class="block text-xs text-slate-400 mb-1 font-semibold">Название позиции:</label>
+                <input type="text" id="newProdName" placeholder="например: ЗМЖ Б-01" 
+                       class="w-full bg-slate-950 border border-slate-800 p-2.5 rounded-xl text-white focus:outline-none focus:border-amber-400 text-sm">
+            </div>
+
+            <div class="mb-4">
+                <label class="block text-xs text-slate-400 mb-1 font-semibold">Вес 1 коробки (кг):</label>
+                <input type="number" id="newProdWeight" placeholder="20" step="0.1" 
+                       class="w-full bg-slate-950 border border-slate-800 p-2.5 rounded-xl text-white focus:outline-none focus:border-amber-400 text-sm">
+            </div>
+
+            <div class="flex gap-2">
+                <button onclick="closeAddModal()" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-300 py-2.5 rounded-xl font-bold text-xs transition">
+                    Отмена
+                </button>
+                <button onclick="saveNewProduct()" class="flex-1 bg-amber-400 hover:bg-amber-300 text-slate-950 py-2.5 rounded-xl font-black text-xs transition">
+                    Сохранить
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно управления товарами -->
+    <div id="manageProductsModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+        <div class="bg-slate-900 p-5 rounded-2xl border border-slate-800 w-full max-w-sm shadow-2xl flex flex-col max-h-[85vh]">
+            <h3 class="text-base font-extrabold text-amber-400 mb-3">Управление позициями</h3>
+            <div id="manageProductsList" class="overflow-y-auto flex-1 space-y-2 pr-1 mb-4"></div>
+            <button onclick="closeManageProductsModal()" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-300 py-2.5 rounded-xl font-bold text-xs transition">
+                Закрыть
+            </button>
+        </div>
+    </div>
+
+    <!-- Модальное окно управления камерами -->
+    <div id="manageChambersModal" class="hidden fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+        <div class="bg-slate-900 p-5 rounded-2xl border border-slate-800 w-full max-w-sm shadow-2xl flex flex-col max-h-[85vh]">
+            <h3 class="text-base font-extrabold text-amber-400 mb-3">Холодильные камеры / Склады</h3>
+            
+            <div class="flex flex-col gap-2 mb-4 bg-slate-950 p-3 rounded-xl border border-slate-800">
+                <input type="text" id="newChamberName" placeholder="Название (напр. Камера №3)" 
+                       class="w-full bg-slate-900 border border-slate-800 p-2.5 rounded-xl text-white focus:outline-none focus:border-amber-400 text-xs">
+                <input type="text" id="newChamberNote" placeholder="Примечание (напр. Созревание)" 
+                       class="w-full bg-slate-900 border border-slate-800 p-2.5 rounded-xl text-amber-300 focus:outline-none focus:border-amber-400 text-xs">
+                <input type="number" id="newChamberCapacity" placeholder="Вместимость макс. (кор) для % заполнения" 
+                       class="w-full bg-slate-900 border border-slate-800 p-2.5 rounded-xl text-emerald-300 focus:outline-none focus:border-amber-400 text-xs">
+                <button onclick="saveNewChamber()" class="bg-amber-400 hover:bg-amber-300 text-slate-950 px-3 py-2.5 rounded-xl font-black text-xs transition active:scale-95">
+                    + Добавить камеру
+                </button>
+            </div>
+
+            <div id="manageChambersList" class="overflow-y-auto flex-1 space-y-2 pr-1 mb-4"></div>
+            <button onclick="closeManageChambersModal()" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-300 py-2.5 rounded-xl font-bold text-xs transition">
+                Закрыть
+            </button>
+        </div>
+    </div>
+
+    <script>
+        const ALL_CHAMBERS_ID = '__ALL__';
+
+        const defaultProducts = [
+            { id: '1', name: "А04", weight: 25 },
+            { id: '2', name: "А05", weight: 25 },
+            { id: '3', name: "Особый 80%", weight: 20 },
+            { id: '4', name: "Особый 55%", weight: 20 },
+            { id: '5', name: "Универсальный 82%", weight: 20 },
+            { id: '6', name: "Особый слойка 83%", weight: 20 },
+            { id: '7', name: "Саламас 52", weight: 20 },
+            { id: '8', name: "Саламас 37", weight: 20 },
+            { id: '9', name: "Пальма", weight: 20 }
+        ];
+
+        const defaultChambers = [
+            { id: 'c1', name: "Холодильная камера №1", note: "", capacity: 1000 },
+            { id: 'c2', name: "Холодильная камера №2", note: "Созревание", capacity: 1000 }
+        ];
+
+        let products = JSON.parse(localStorage.getItem('wh_products_v5')) || defaultProducts;
+        let chambers = JSON.parse(localStorage.getItem('wh_chambers_v5')) || defaultChambers;
+        let currentChamberId = localStorage.getItem('wh_active_chamber_v5') || chambers[0]?.id || 'c1';
+        let state = JSON.parse(localStorage.getItem('wh_state_v5')) || {};
+
+        let pendingAddSubData = null;
+        let pendingSubData = null;
+        let lastRenderedHistory = [];
+
+        const selectEl = document.getElementById('productSelect');
+        const chamberSelectEl = document.getElementById('chamberSelect');
+
+        function initApp() {
+            renderChamberOptions();
+            renderProductOptions();
+            switchChamber();
+            
+            document.getElementById('batchInput').addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') prepareAddOperation();
+            });
+            
+            document.getElementById('subReasonInput').addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') confirmSubOperation();
+            });
+
+            document.getElementById('inputBatchNumber').addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') confirmAddOperation();
+            });
+
+            document.getElementById('inputBatchDate').addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') confirmAddOperation();
+            });
+
+            document.getElementById('calcModalInput').addEventListener('keydown', function(e) {
+                if (e.key === 'Enter') copyCalcModalResult();
+            });
+        }
+
+        function openFormulaCalculator() {
+            const prod = getActiveProduct();
+            if (prod) {
+                document.getElementById('calcModalWeight').value = prod.weight;
+            }
+            document.getElementById('calcModalInput').value = '';
+            calculateCustomFormula();
+            document.getElementById('formulaCalcModal').classList.remove('hidden');
+            setTimeout(() => {
+                document.getElementById('calcModalInput').focus();
+            }, 100);
+        }
+
+        function closeFormulaCalculator() {
+            document.getElementById('formulaCalcModal').classList.add('hidden');
+        }
+
+        function calculateCustomFormula() {
+            const weightVal = parseFloat(document.getElementById('calcModalWeight').value) || 20;
+            const inputVal = document.getElementById('calcModalInput').value;
+            
+            const { totalBoxes, rawLog } = parseBatchString(inputVal, weightVal);
+            const totalKg = totalBoxes * weightVal;
+
+            document.getElementById('calcModalResultBoxes').textContent = `${totalBoxes.toLocaleString('ru-RU')} кор.`;
+            document.getElementById('calcModalResultKg').textContent = `${totalKg.toLocaleString('ru-RU')} кг`;
+        }
+
+        function copyCalcModalResult() {
+            const weightVal = parseFloat(document.getElementById('calcModalWeight').value) || 20;
+            const inputVal = document.getElementById('calcModalInput').value;
+            const { totalBoxes, rawLog } = parseBatchString(inputVal, weightVal);
+            const totalKg = totalBoxes * weightVal;
+
+            if (totalBoxes <= 0) {
+                alert('Введите корректную формулу для расчета!');
+                return;
+            }
+
+            const text = `🧮 Расчет по формуле (${inputVal || '0'}):\n📦 Коробок: ${totalBoxes.toLocaleString('ru-RU')} кор.\n⚖️ Вес: ${totalKg.toLocaleString('ru-RU')} кг (при весе 1 кор = ${weightVal} кг)`;
+            copyTextToClipboard(text, 'Результат расчета скопирован в буфер обмена!');
+        }
+
+        function renderChamberOptions() {
+            chamberSelectEl.innerHTML = '';
+            
+            const allOpt = document.createElement('option');
+            allOpt.value = ALL_CHAMBERS_ID;
+            allOpt.textContent = '🌐 ВСЕ КАМЕРЫ (СУММАРНО)';
+            chamberSelectEl.appendChild(allOpt);
+
+            chambers.forEach(c => {
+                const opt = document.createElement('option');
+                opt.value = c.id;
+                const noteText = c.note ? ` [${c.note}]` : '';
+                opt.textContent = `${c.name}${noteText}`;
+                chamberSelectEl.appendChild(opt);
+            });
+
+            if (currentChamberId === ALL_CHAMBERS_ID || chambers.some(c => c.id === currentChamberId)) {
+                chamberSelectEl.value = currentChamberId;
+            } else if (chambers.length > 0) {
+                currentChamberId = chambers[0].id;
+                chamberSelectEl.value = currentChamberId;
+            }
+        }
+
+        function switchChamber() {
+            currentChamberId = chamberSelectEl.value;
+            localStorage.setItem('wh_active_chamber_v5', currentChamberId);
+
+            const inputSec = document.getElementById('inputSection');
+            const noticeSec = document.getElementById('allChambersNotice');
+            const undoBtn = document.getElementById('undoBtn');
+
+            if (currentChamberId === ALL_CHAMBERS_ID) {
+                inputSec.classList.add('hidden');
+                noticeSec.classList.remove('hidden');
+                undoBtn.classList.add('hidden');
+            } else {
+                inputSec.classList.remove('hidden');
+                noticeSec.classList.add('hidden');
+                undoBtn.classList.remove('hidden');
+            }
+
+            updateChamberMiniSummary();
+            switchProduct();
+        }
+
+        function getChamberCurrentBoxes(chamberId) {
+            let total = 0;
+            if (!state[chamberId]) return 0;
+            products.forEach(p => {
+                const d = getCurrentChamberData(chamberId, p.id);
+                total += Math.max(0, d.in - d.out);
+            });
+            return total;
+        }
+
+        function updateChamberMiniSummary() {
+            const summaryListEl = document.getElementById('summaryList');
+            const summaryCountEl = document.getElementById('summaryItemsCount');
+            const summaryTitleEl = document.getElementById('summaryTitle');
+            const totalBtnContainer = document.getElementById('totalMaterialBtnContainer');
+            summaryListEl.innerHTML = '';
+
+            let activeCount = 0;
+            let htmlContent = '';
+
+            if (currentChamberId === ALL_CHAMBERS_ID) {
+                summaryTitleEl.textContent = 'Загруженность складов:';
+                totalBtnContainer.classList.remove('hidden');
+                
+                chambers.forEach(c => {
+                    const currentBoxes = getChamberCurrentBoxes(c.id);
+                    const cap = c.capacity || 1000;
+                    const percent = Math.min(100, Math.round((currentBoxes / cap) * 100));
+                    
+                    let chamberProducts = [];
+                    products.forEach(p => {
+                        const d = getCurrentChamberData(c.id, p.id);
+                        const rem = d.in - d.out;
+                        if (rem > 0) {
+                            const kg = rem * p.weight;
+                            chamberProducts.push(`<div class="flex justify-between items-center py-0.5 pl-2 border-l-2 border-amber-500/40 my-0.5 text-[11px]">
+                                <span class="text-slate-300 font-semibold">${p.name}:</span>
+                                <span class="font-mono"><span class="text-amber-300">${rem} кор</span> <span class="text-slate-400">(${kg} кг)</span></span>
+                            </div>`);
+                        }
+                    });
+
+                    activeCount++;
+                    const noteStr = c.note ? ` <span class="text-slate-500 font-normal text-[10px]">(${c.note})</span>` : '';
+                    
+                    let barColor = 'bg-emerald-500';
+                    if (percent >= 80) barColor = 'bg-amber-500';
+                    if (percent >= 95) barColor = 'bg-rose-500';
+
+                    htmlContent += `<div class="bg-slate-900/90 p-2.5 rounded-xl border border-slate-800/80 mb-2 last:mb-0">
+                        <div class="flex justify-between items-center font-bold text-amber-400 text-xs mb-1">
+                            <span>❄️ ${c.name}${noteStr}</span>
+                            <span class="text-emerald-300 font-mono">${percent}% (${currentBoxes}/${cap} кор)</span>
+                        </div>
+                        <div class="w-full bg-slate-950 h-1.5 rounded-full overflow-hidden mb-2 border border-slate-800">
+                            <div class="${barColor} h-full transition-all duration-500" style="width: ${percent}%"></div>
+                        </div>
+                        <div class="space-y-0.5">${chamberProducts.length > 0 ? chamberProducts.join('') : '<div class="text-slate-500 italic text-[11px]">Склад пуст</div>'}</div>
+                    </div>`;
+                });
+
+                summaryCountEl.textContent = `${activeCount} склад(ов)`;
+
+            } else {
+                summaryTitleEl.textContent = 'Содержимое камеры:';
+                totalBtnContainer.classList.add('hidden');
+                let itemsFound = 0;
+
+                const currentChamber = chambers.find(c => c.id === currentChamberId) || { capacity: 1000 };
+                const currentBoxes = getChamberCurrentBoxes(currentChamberId);
+                const cap = currentChamber.capacity || 1000;
+                const percent = Math.min(100, Math.round((currentBoxes / cap) * 100));
+
+                let barColor = 'bg-emerald-500';
+                if (percent >= 80) barColor = 'bg-amber-500';
+                if (percent >= 95) barColor = 'bg-rose-500';
+
+                htmlContent += `<div class="mb-2 pb-2 border-b border-slate-800">
+                    <div class="flex justify-between text-[11px] font-bold text-slate-300 mb-1">
+                        <span>Заполнено:</span>
+                        <span class="text-amber-400 font-mono">${percent}% (${currentBoxes} / ${cap} кор.)</span>
+                    </div>
+                    <div class="w-full bg-slate-950 h-2 rounded-full overflow-hidden border border-slate-800">
+                        <div class="${barColor} h-full transition-all duration-500" style="width: ${percent}%"></div>
+                    </div>
+                </div>`;
+
+                products.forEach(p => {
+                    const d = getCurrentChamberData(currentChamberId, p.id);
+                    const boxes = d.in - d.out;
+                    if (boxes !== 0) {
+                        itemsFound++;
+                        const kg = boxes * p.weight;
+                        htmlContent += `<div class="flex justify-between items-center text-slate-300 py-1 border-b border-slate-950 last:border-0">
+                            <span class="font-semibold truncate pr-2">${p.name}</span>
+                            <span class="text-amber-300 font-mono shrink-0">${boxes.toLocaleString('ru-RU')} кор <span class="text-slate-500">(${kg.toLocaleString('ru-RU')} кг)</span></span>
+                        </div>`;
+                    }
+                });
+
+                if (itemsFound === 0) {
+                    htmlContent += '<div class="text-slate-500 italic text-center py-1">Камера пуста</div>';
+                    summaryCountEl.textContent = '0 поз.';
+                } else {
+                    summaryCountEl.textContent = `${itemsFound} поз.`;
+                }
+            }
+
+            summaryListEl.innerHTML = htmlContent;
+        }
+
+        // ОБЩАЯ МАТЕРИАЛКА С СУММИРОВАНИЕМ И ИСПРАВЛЕННЫМ ФОРМАТОМ
+        function copyTotalMaterialReport() {
+            let totals = {};
+
+            // Суммируем остатки по всем камерам для каждого товара (с учетом примечаний камеры)
+            chambers.forEach(c => {
+                products.forEach(p => {
+                    const d = getCurrentChamberData(c.id, p.id);
+                    const boxes = Math.max(0, d.in - d.out);
+                    if (boxes > 0) {
+                        const kg = boxes * p.weight;
+                        // Ключ включает имя товара и примечание камеры (например, "Созревание"), если оно есть
+                        const noteStr = c.note ? ` (${c.note})` : '';
+                        const key = `${p.name}|${noteStr}`;
+
+                        if (!totals[key]) {
+                            totals[key] = { name: p.name, note: noteStr, kg: 0 };
+                        }
+                        totals[key].kg += kg;
+                    }
+                });
+            });
+
+            let lines = [];
+            for (let item of Object.values(totals)) {
+                const formattedKg = item.kg.toLocaleString('ru-RU');
+                lines.push(`* ${item.name} = ${formattedKg} кг.${item.note}`);
+            }
+
+            if (lines.length === 0) {
+                alert('На складах нет ни одной позиции с остатком!');
+                return;
+            }
+
+            const reportText = lines.join('\n');
+            copyTextToClipboard(reportText, 'Общая материалка скопирована в буфер обмена!');
+        }
+
+        function copyChambersOccupancyReport() {
+            let text = "📋 ПРОЦЕНТ ЗАПОЛНЕННОСТИ СКЛАДОВ\n";
+            text += "========================================\n\n";
+
+            chambers.forEach(c => {
+                const currentBoxes = getChamberCurrentBoxes(c.id);
+                const cap = c.capacity || 1000;
+                const percent = Math.min(100, Math.round((currentBoxes / cap) * 100));
+                const noteStr = c.note ? ` (${c.note})` : '';
+                text += `❄️ ${c.name}${noteStr}:\n`;
+                text += `   Заполнено: ${percent}% (${currentBoxes} из ${cap} кор.)\n\n`;
+            });
+
+            text += "========================================\n";
+            copyTextToClipboard(text, 'Процентаж заполненности складов скопирован в буфер!');
+        }
+
+        function copyHistoryReport() {
+            if (!lastRenderedHistory || lastRenderedHistory.length === 0) {
+                alert('История пуста, нечего копировать!');
+                return;
+            }
+
+            let text = "📋 ИСТОРИЯ ДВИЖЕНИЯ ТОВАРОВ\n";
+            text += "========================================\n\n";
+
+            lastRenderedHistory.forEach(item => {
+                const sign = item.type === 'add' ? '+' : '−';
+                const chamberStr = item.chamberName ? `[${item.chamberName}] ` : '';
+                const reasonStr = item.reason ? ` (Причина: ${item.reason})` : '';
+                const batchStr = item.batchNum ? ` [Партия: ${item.batchNum}${item.batchDate ? ', ' + item.batchDate : ''}]` : '';
+                const formulaBoxesStr = item.log.includes('*') || item.log.includes('т') || item.log.includes('кг') ? ` (${item.boxes} кор.)` : '';
+                text += `${chamberStr}📦 ${item.productName}: ${sign}${item.log} кор.${formulaBoxesStr}${batchStr}${reasonStr}\n`;
+            });
+
+            text += "\n========================================\n";
+            copyTextToClipboard(text, 'История движений успешно скопирована!');
+        }
+
+        function copyAppSourceCode() {
+            const htmlCode = document.documentElement.outerHTML;
+            copyTextToClipboard(htmlCode, 'Код приложения скопирован в буфер обмена!');
+        }
+
+        function copyTextToClipboard(text, successMessage) {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(() => {
+                    alert(successMessage);
+                }).catch(() => fallbackCopy(text, successMessage));
+            } else {
+                fallbackCopy(text, successMessage);
+            }
+        }
+
+        function fallbackCopy(text, successMessage) {
+            const area = document.createElement('textarea');
+            area.value = text;
+            document.body.appendChild(area);
+            area.select();
+            document.execCommand('copy');
+            document.body.removeChild(area);
+            alert(successMessage);
+        }
+
+        function getCurrentChamberData(chamberId, prodId) {
+            if (!state[chamberId]) state[chamberId] = {};
+            if (!state[chamberId][prodId]) {
+                state[chamberId][prodId] = { in: 0, out: 0, batches: [], history: [] };
+            }
+            if (!state[chamberId][prodId].batches) {
+                state[chamberId][prodId].batches = [];
+            }
+            return state[chamberId][prodId];
+        }
+
+        function renderProductOptions() {
+            const currentSelected = selectEl.value;
+            selectEl.innerHTML = '';
+            
+            products.forEach(prod => {
+                const opt = document.createElement('option');
+                opt.value = prod.id;
+                opt.textContent = `${prod.name} (${prod.weight} кг)`;
+                selectEl.appendChild(opt);
+            });
+
+            if (currentSelected && products.some(p => p.id === currentSelected)) {
+                selectEl.value = currentSelected;
+            }
+        }
+
+        function persistData() {
+            localStorage.setItem('wh_products_v5', JSON.stringify(products));
+            localStorage.setItem('wh_chambers_v5', JSON.stringify(chambers));
+            localStorage.setItem('wh_state_v5', JSON.stringify(state));
+        }
+
+        function getActiveProduct() {
+            const id = selectEl.value;
+            return products.find(p => p.id === id) || products[0];
+        }
+
+        function switchProduct() {
+            const prod = getActiveProduct();
+            if (!prod) return;
+
+            document.getElementById('cardProductName').textContent = prod.name;
+            document.getElementById('cardProductWeight').textContent = `1 кор = ${prod.weight} кг`;
+
+            let totalBoxes = 0;
+            let allBatchesMap = {};
+
+            if (currentChamberId === ALL_CHAMBERS_ID) {
+                chambers.forEach(c => {
+                    const data = getCurrentChamberData(c.id, prod.id);
+                    totalBoxes += (data.in - data.out);
+                    if (data.batches) {
+                        data.batches.forEach(b => {
+                            const key = `${b.batchNum || 'Без партии'}_${b.batchDate || ''}`;
+                            if (!allBatchesMap[key]) {
+                                allBatchesMap[key] = { batchNum: b.batchNum || 'Без партии', batchDate: b.batchDate || '', count: 0 };
+                            }
+                            allBatchesMap[key].count += b.count;
+                        });
+                    }
+                });
+            } else {
+                const data = getCurrentChamberData(currentChamberId, prod.id);
+                totalBoxes = data.in - data.out;
+                if (data.batches) {
+                    data.batches.forEach(b => {
+                        const key = `${b.batchNum || 'Без партии'}_${b.batchDate || ''}`;
+                        allBatchesMap[key] = { batchNum: b.batchNum || 'Без партии', batchDate: b.batchDate || '', count: b.count };
+                    });
+                }
+            }
+
+            const kg = totalBoxes * prod.weight;
+
+            document.getElementById('cardBoxes').textContent = totalBoxes.toLocaleString('ru-RU');
+            document.getElementById('cardKg').textContent = kg.toLocaleString('ru-RU');
+
+            renderCardBatches(Object.values(allBatchesMap));
+            updateHistoryBox(prod);
+        }
+
+        function renderCardBatches(batchesList) {
+            const container = document.getElementById('cardBatchesList');
+            container.innerHTML = '';
+
+            const validBatches = batchesList.filter(b => b.count > 0);
+
+            if (validBatches.length === 0) {
+                container.innerHTML = '<span class="text-slate-500 italic text-xs">Нет активных партий</span>';
+                return;
+            }
+
+            container.innerHTML = validBatches.map(b => {
+                const dateStr = b.batchDate ? ` (${b.batchDate})` : '';
+                return `<div class="bg-slate-950/80 p-1.5 rounded-lg border border-slate-800 flex justify-between items-center text-xs">
+                    <span class="text-slate-300 font-bold truncate pr-2">🏷️ ${b.batchNum}${dateStr}</span>
+                    <span class="text-amber-300 font-mono shrink-0">${b.count} кор.</span>
+                </div>`;
+            }).join('');
+        }
+
+        function parseBatchString(str, weightPerBox) {
+            if (!str || !str.toString().trim()) return { totalBoxes: 0, rawLog: "" };
+
+            const parts = str.toString().toLowerCase().replace(/[,;]+/g, ' ').split(/\s+/).filter(Boolean);
+            let totalBoxes = 0;
+            let logs = [];
+
+            for (let part of parts) {
+                let cleanPart = part.replace('х', '*').replace('x', '*');
+
+                if (cleanPart.includes('т')) {
+                    const numStr = cleanPart.replace('т', '').replace(',', '.');
+                    const num = parseFloat(numStr);
+                    if (!isNaN(num) && num > 0) {
+                        const kg = num * 1000;
+                        const boxes = Math.round(kg / weightPerBox);
+                        totalBoxes += boxes;
+                        logs.push(`${num}т`);
+                    }
+                } else if (cleanPart.includes('кг')) {
+                    const numStr = cleanPart.replace('кг', '').replace(',', '.');
+                    const num = parseFloat(numStr);
+                    if (!isNaN(num) && num > 0) {
+                        const boxes = Math.round(num / weightPerBox);
+                        totalBoxes += boxes;
+                        logs.push(`${num}кг`);
+                    }
+                } else if (cleanPart.includes('*')) {
+                    const subParts = cleanPart.split('*');
+                    const boxesPerPallet = parseInt(subParts[0], 10);
+                    const pallets = parseInt(subParts[1], 10);
+
+                    if (!isNaN(boxesPerPallet) && !isNaN(pallets) && boxesPerPallet > 0 && pallets > 0) {
+                        totalBoxes += (boxesPerPallet * pallets);
+                        logs.push(`${boxesPerPallet}*${pallets}`);
+                    }
+                } else {
+                    const simpleBoxes = parseInt(cleanPart, 10);
+                    if (!isNaN(simpleBoxes) && simpleBoxes > 0) {
+                        totalBoxes += simpleBoxes;
+                        logs.push(`${simpleBoxes}`);
+                    }
+                }
+            }
+
+            return { totalBoxes, rawLog: logs.join(' + ') };
+        }
+
+        function prepareAddOperation() {
+            if (currentChamberId === ALL_CHAMBERS_ID) return;
+
+            const inputEl = document.getElementById('batchInput');
+            const prod = getActiveProduct();
+            if (!prod) return;
+
+            const { totalBoxes, rawLog } = parseBatchString(inputEl.value, prod.weight);
+
+            if (totalBoxes <= 0) {
+                alert('Введите правильное количество (например: 1т 50*40 5, 1.5т, 500кг или 10)');
+                return;
+            }
+
+            pendingAddSubData = { totalBoxes, rawLog };
+            document.getElementById('addBatchPreview').textContent = `Объем: ${totalBoxes} кор. (${rawLog})`;
+            document.getElementById('inputBatchNumber').value = '';
+            document.getElementById('inputBatchDate').value = '';
+            document.getElementById('addBatchModal').classList.remove('hidden');
+
+            setTimeout(() => {
+                document.getElementById('inputBatchNumber').focus();
+            }, 100);
+        }
+
+        function closeAddBatchModal() {
+            document.getElementById('addBatchModal').classList.add('hidden');
+            pendingAddSubData = null;
+        }
+
+        function confirmAddOperation() {
+            if (!pendingAddSubData) return;
+            const prod = getActiveProduct();
+            if (!prod) return;
+
+            const batchNum = document.getElementById('inputBatchNumber').value.trim() || 'Основная партия';
+            const batchDate = document.getElementById('inputBatchDate').value.trim();
+
+            const data = getCurrentChamberData(currentChamberId, prod.id);
+            const { totalBoxes, rawLog } = pendingAddSubData;
+
+            data.in += totalBoxes;
+
+            let existingBatch = data.batches.find(b => b.batchNum === batchNum && b.batchDate === batchDate);
+            if (existingBatch) {
+                existingBatch.count += totalBoxes;
+            } else {
+                data.batches.push({ batchNum, batchDate, count: totalBoxes });
+            }
+
+            data.history.push({ 
+                type: 'add', 
+                log: rawLog, 
+                boxes: totalBoxes, 
+                batchNum: batchNum, 
+                batchDate: batchDate,
+                time: Date.now() 
+            });
+
+            persistData();
+            switchProduct();
+            updateChamberMiniSummary();
+            
+            document.getElementById('batchInput').value = '';
+            closeAddBatchModal();
+        }
+
+        function prepareSubOperation() {
+            if (currentChamberId === ALL_CHAMBERS_ID) return;
+
+            const inputEl = document.getElementById('batchInput');
+            const prod = getActiveProduct();
+            if (!prod) return;
+
+            const { totalBoxes, rawLog } = parseBatchString(inputEl.value, prod.weight);
+
+            if (totalBoxes <= 0) {
+                alert('Введите количество для списания (например: 1т 50*2, 10)');
+                return;
+            }
+
+            pendingSubData = { totalBoxes, rawLog };
+            document.getElementById('subReasonPreview').textContent = `Объем: ${totalBoxes} кор. (${rawLog})`;
+            document.getElementById('subReasonInput').value = '';
+            document.getElementById('subReasonModal').classList.remove('hidden');
+            
+            setTimeout(() => {
+                document.getElementById('subReasonInput').focus();
+            }, 100);
+        }
+
+        function closeSubReasonModal() {
+            document.getElementById('subReasonModal').classList.add('hidden');
+            pendingSubData = null;
+        }
+
+        function confirmSubOperation() {
+            if (!pendingSubData) return;
+            const prod = getActiveProduct();
+            if (!prod) return;
+
+            const reasonInput = document.getElementById('subReasonInput');
+            const reason = reasonInput.value.trim();
+
+            const data = getCurrentChamberData(currentChamberId, prod.id);
+            const { totalBoxes, rawLog } = pendingSubData;
+
+            let boxesToSub = totalBoxes;
+            data.batches.sort((a, b) => (a.time || 0) - (b.time || 0));
+            
+            for (let b of data.batches) {
+                if (boxesToSub <= 0) break;
+                if (b.count > 0) {
+                    let take = Math.min(b.count, boxesToSub);
+                    b.count -= take;
+                    boxesToSub -= take;
+                }
+            }
+            data.batches = data.batches.filter(b => b.count > 0);
+
+            data.out += totalBoxes;
+            data.history.push({ 
+                type: 'sub', 
+                log: rawLog, 
+                boxes: totalBoxes, 
+                reason: reason,
+                time: Date.now()
+            });
+
+            persistData();
+            switchProduct();
+            updateChamberMiniSummary();
+            
+            document.getElementById('batchInput').value = '';
+            closeSubReasonModal();
+        }
+
+        function updateHistoryBox(prod) {
+            const historyBox = document.getElementById('historyBox');
+            const historyTitle = document.getElementById('historyTitle');
+            let combinedHistory = [];
+
+            if (currentChamberId === ALL_CHAMBERS_ID) {
+                historyTitle.textContent = 'Общая история (все камеры):';
+                chambers.forEach(c => {
+                    const data = getCurrentChamberData(c.id, prod.id);
+                    data.history.forEach(item => {
+                        combinedHistory.push({ ...item, chamberName: c.name, productName: prod.name });
+                    });
+                });
+                combinedHistory.sort((a, b) => (b.time || 0) - (a.time || 0));
+            } else {
+                historyTitle.textContent = 'История движений:';
+                const data = getCurrentChamberData(currentChamberId, prod.id);
+                combinedHistory = data.history.map(item => ({ ...item, productName: prod.name }));
+                combinedHistory.reverse();
+            }
+
+            lastRenderedHistory = combinedHistory.slice(0, 8);
+
+            if (lastRenderedHistory.length === 0) {
+                historyBox.innerHTML = '<span class="text-slate-400 italic font-sans text-xs">История пуста</span>';
+                return;
+            }
+
+            historyBox.innerHTML = lastRenderedHistory.map(item => {
+                const isAdd = item.type === 'add';
+                const sign = isAdd ? '+' : '−';
+                const style = isAdd ? 'text-emerald-400 bg-emerald-950/40 border-emerald-900/60' : 'text-rose-400 bg-rose-950/40 border-rose-900/60';
+                
+                const chamberTag = item.chamberName ? `<span class="text-[10px] text-amber-300 font-bold bg-amber-500/10 px-1.5 py-0.5 rounded border border-amber-500/20 mb-1 inline-block">❄️ ${item.chamberName}</span>` : '';
+                const productTag = `<span class="text-[10px] text-slate-200 font-semibold bg-slate-800 px-1.5 py-0.5 rounded mb-1 inline-block">📦 ${item.productName}</span>`;
+                
+                const reasonText = item.reason ? `<span class="text-slate-300 text-[11px] block mt-0.5 font-sans">↳ ${item.reason}</span>` : '';
+                const batchTag = item.batchNum ? `<span class="text-amber-300/90 text-[10px] block mt-0.5 font-sans">🏷️ Партия: ${item.batchNum}${item.batchDate ? ' (' + item.batchDate + ')' : ''}</span>` : '';
+                
+                const totalKg = item.boxes * prod.weight;
+                const formulaBoxesStr = item.log.includes('*') || item.log.includes('т') || item.log.includes('кг') ? ` (${item.boxes} кор.)` : '';
+
+                return `<div class="bg-slate-900/90 border ${style} p-2 rounded-xl flex flex-col mb-1">
+                    <div class="flex gap-1 flex-wrap">${chamberTag}${productTag}</div>
+                    <div class="flex justify-between items-center font-mono">
+                        <span class="font-bold">${sign}${item.log} кор.${formulaBoxesStr}</span>
+                        <span class="text-[10px] opacity-75">${sign}${totalKg} кг</span>
+                    </div>
+                    ${batchTag}
+                    ${reasonText}
+                </div>`;
+            }).join('');
+        }
+
+        function undoLast() {
+            if (currentChamberId === ALL_CHAMBERS_ID) return;
+            const prod = getActiveProduct();
+            if (!prod) return;
+
+            const data = getCurrentChamberData(currentChamberId, prod.id);
+
+            if (data.history.length > 0) {
+                const lastItem = data.history.pop();
+                if (lastItem.type === 'add') {
+                    data.in = Math.max(0, data.in - lastItem.boxes);
+                    if (lastItem.batchNum) {
+                        let b = data.batches.find(x => x.batchNum === lastItem.batchNum);
+                        if (b) {
+                            b.count -= lastItem.boxes;
+                            if (b.count <= 0) data.batches = data.batches.filter(x => x !== b);
+                        }
+                    }
+                } else {
+                    data.out = Math.max(0, data.out - lastItem.boxes);
+                }
+                persistData();
+                switchProduct();
+                updateChamberMiniSummary();
+            }
+        }
+
+        function resetShift() {
+            if (confirm('Сбросить ВСЕ данные по всем камерам?')) {
+                state = {};
+                persistData();
+                switchProduct();
+                updateChamberMiniSummary();
+            }
+        }
+
+        function openDailyAuditModal() {
+            if (currentChamberId === ALL_CHAMBERS_ID) {
+                alert('Выберите конкретную камеру для ежедневной сверки!');
+                return;
+            }
+
+            const listEl = document.getElementById('auditItemsList');
+            listEl.innerHTML = '';
+
+            let activeItemsCount = 0;
+
+            products.forEach(prod => {
+                const data = getCurrentChamberData(currentChamberId, prod.id);
+                const systemBoxes = data.in - data.out;
+                
+                if (systemBoxes > 0) {
+                    activeItemsCount++;
+                    const systemKg = systemBoxes * prod.weight;
+
+                    const item = document.createElement('div');
+                    item.className = 'bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex flex-col gap-1.5';
+                    item.innerHTML = `
+                        <div class="flex justify-between items-center">
+                            <div class="text-xs font-bold text-white truncate">${prod.name} <span class="text-[10px] text-slate-400 font-normal">(${prod.weight} кг/кор)</span></div>
+                            <div class="text-[10px] text-slate-400">В базе: <span class="text-amber-300 font-mono">${systemBoxes} кор. (${systemKg} кг)</span></div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <input type="text" id="audit_fact_${prod.id}" value="${systemBoxes}" 
+                                   placeholder="1т 50*2, 1.5т"
+                                   oninput="checkAuditRow('${prod.id}', ${systemBoxes}, ${prod.weight})"
+                                   class="w-full bg-slate-900 border-2 border-slate-800 p-2 rounded-xl text-sm font-black text-amber-300 focus:outline-none transition">
+                            <span id="audit_calc_${prod.id}" class="text-[11px] text-slate-400 shrink-0 font-mono">= ${systemBoxes} кор (${systemKg} кг)</span>
+                        </div>
+                    `;
+                    listEl.appendChild(item);
+                }
+            });
+
+            if (activeItemsCount === 0) {
+                listEl.innerHTML = '<div class="text-slate-500 italic text-center py-4 text-xs">В этой камере нет товаров с остатком</div>';
+            }
+
+            document.getElementById('dailyAuditModal').classList.remove('hidden');
+        }
+
+        function closeDailyAuditModal() {
+            document.getElementById('dailyAuditModal').classList.add('hidden');
+        }
+
+        function checkAuditRow(prodId, systemBoxes, weightPerBox) {
+            const inputEl = document.getElementById(`audit_fact_${prodId}`);
+            const calcHintEl = document.getElementById(`audit_calc_${prodId}`);
+            if (!inputEl) return;
+
+            const parsed = parseBatchString(inputEl.value, weightPerBox);
+            const fact = inputEl.value.trim() === '' ? systemBoxes : parsed.totalBoxes;
+            const factKg = fact * weightPerBox;
+            
+            if (calcHintEl) {
+                calcHintEl.textContent = `= ${fact} кор (${factKg} кг)`;
+            }
+
+            const diff = fact - systemBoxes;
+
+            if (diff !== 0) {
+                inputEl.className = 'w-full bg-slate-950 border-2 border-rose-500 p-2 rounded-xl text-sm font-black text-rose-400 focus:outline-none transition';
+            } else {
+                inputEl.className = 'w-full bg-slate-900 border-2 border-emerald-500 p-2 rounded-xl text-sm font-black text-emerald-400 focus:outline-none transition';
+            }
+        }
+
+        function applyDailyAudit() {
+            if (currentChamberId === ALL_CHAMBERS_ID) return;
+
+            if (!confirm('Обновить остатки по результатам ежедневной сверки?')) return;
+
+            products.forEach(prod => {
+                const inputEl = document.getElementById(`audit_fact_${prod.id}`);
+                if (!inputEl) return;
+
+                const parsed = parseBatchString(inputEl.value, prod.weight);
+                const fact = inputEl.value.trim() === '' ? null : parsed.totalBoxes;
+                if (fact === null) return;
+
+                const data = getCurrentChamberData(currentChamberId, prod.id);
+                const systemBoxes = data.in - data.out;
+                const diff = fact - systemBoxes;
+
+                if (diff !== 0) {
+                    if (diff > 0) {
+                        data.in += diff;
+                        data.batches.push({ batchNum: 'Сверка инвентаризации', batchDate: '', count: diff });
+                        data.history.push({ type: 'add', log: `Сверка (+${diff})`, boxes: diff, batchNum: 'Инвентаризация', time: Date.now() });
+                    } else {
+                        const absDiff = Math.abs(diff);
+                        let toSub = absDiff;
+                        for (let b of data.batches) {
+                            if (toSub <= 0) break;
+                            let take = Math.min(b.count, toSub);
+                            b.count -= take;
+                            toSub -= take;
+                        }
+                        data.batches = data.batches.filter(b => b.count > 0);
+
+                        data.out += absDiff;
+                        data.history.push({ type: 'sub', log: `Сверка (-${absDiff})`, boxes: absDiff, reason: 'Корректировка по сверке', time: Date.now() });
+                    }
+                }
+            });
+
+            persistData();
+            switchProduct();
+            updateChamberMiniSummary();
+            closeDailyAuditModal();
+            alert('Ежедневная сверка успешно проведена!');
+        }
+
+        function openAddModal() { document.getElementById('addModal').classList.remove('hidden'); }
+        function closeAddModal() {
+            document.getElementById('addModal').classList.add('hidden');
+            document.getElementById('newProdName').value = '';
+            document.getElementById('newProdWeight').value = '';
+        }
+
+        function saveNewProduct() {
+            const nameInput = document.getElementById('newProdName').value.trim();
+            const weightInput = parseFloat(document.getElementById('newProdWeight').value);
+
+            if (!nameInput || isNaN(weightInput) || weightInput <= 0) {
+                alert('Введите правильное название и вес!');
+                return;
+            }
+
+            const newId = String(Date.now());
+            products.push({ id: newId, name: nameInput, weight: weightInput });
+            
+            persistData();
+            renderProductOptions();
+            selectEl.value = newId;
+            closeAddModal();
+            switchProduct();
+            updateChamberMiniSummary();
+        }
+
+        function openManageProductsModal() {
+            renderManageProductsList();
+            document.getElementById('manageProductsModal').classList.remove('hidden');
+        }
+        function closeManageProductsModal() { document.getElementById('manageProductsModal').classList.add('hidden'); }
+
+        function renderManageProductsList() {
+            const listEl = document.getElementById('manageProductsList');
+            listEl.innerHTML = '';
+
+            products.forEach((prod) => {
+                const item = document.createElement('div');
+                item.className = 'bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex items-center gap-2';
+                item.innerHTML = `
+                    <div class="flex-1 min-w-0">
+                        <input type="text" value="${prod.name}" onchange="updateProductName('${prod.id}', this.value)" 
+                               class="w-full bg-slate-900 border border-slate-800 p-1.5 rounded-lg text-xs font-bold text-amber-300 focus:outline-none mb-1">
+                        <div class="flex items-center gap-1 text-[11px] text-slate-400">
+                            <span>Вес:</span>
+                            <input type="number" value="${prod.weight}" step="0.1" onchange="updateProductWeight('${prod.id}', this.value)" 
+                                   class="w-16 bg-slate-900 border border-slate-800 p-1 rounded-lg text-xs text-white focus:outline-none">
+                            <span>кг</span>
+                        </div>
+                    </div>
+                    <button onclick="deleteProduct('${prod.id}')" class="bg-rose-950/80 hover:bg-rose-900 text-rose-300 border border-rose-800/50 p-2 rounded-xl text-xs transition active:scale-95">
+                        🗑️
+                    </button>
+                `;
+                listEl.appendChild(item);
+            });
+        }
+
+        function updateProductName(id, newName) {
+            const name = newName.trim();
+            if (!name) return;
+            const p = products.find(prod => prod.id === id);
+            if (p) {
+                p.name = name;
+                persistData();
+                renderProductOptions();
+                switchProduct();
+                updateChamberMiniSummary();
+            }
+        }
+
+        function updateProductWeight(id, newWeight) {
+            const weight = parseFloat(newWeight);
+            if (isNaN(weight) || weight <= 0) return;
+            const p = products.find(prod => prod.id === id);
+            if (p) {
+                p.weight = weight;
+                persistData();
+                renderProductOptions();
+                switchProduct();
+                updateChamberMiniSummary();
+            }
+        }
+
+        function deleteProduct(id) {
+            if (confirm('Удалить эту позицию товара?')) {
+                products = products.filter(p => p.id !== id);
+                Object.keys(state).forEach(cId => {
+                    if (state[cId]) delete state[cId][id];
+                });
+                persistData();
+                renderProductOptions();
+                renderManageProductsList();
+                switchProduct();
+                updateChamberMiniSummary();
+            }
+        }
+
+        function openManageChambersModal() {
+            renderManageChambersList();
+            document.getElementById('manageChambersModal').classList.remove('hidden');
+        }
+        function closeManageChambersModal() { document.getElementById('manageChambersModal').classList.add('hidden'); }
+
+        function renderManageChambersList() {
+            const listEl = document.getElementById('manageChambersList');
+            listEl.innerHTML = '';
+
+            chambers.forEach((c) => {
+                const item = document.createElement('div');
+                item.className = 'bg-slate-950 p-2.5 rounded-xl border border-slate-800 flex flex-col gap-1.5';
+                item.innerHTML = `
+                    <div class="flex items-center gap-2">
+                        <input type="text" value="${c.name}" onchange="updateChamberName('${c.id}', this.value)" 
+                               placeholder="Название камеры"
+                               class="flex-1 bg-slate-900 border border-slate-800 p-1.5 rounded-lg text-xs font-bold text-amber-300 focus:outline-none">
+                        <button onclick="deleteChamber('${c.id}')" class="bg-rose-950/80 hover:bg-rose-900 text-rose-300 border border-rose-800/50 p-1.5 rounded-lg text-xs transition active:scale-95 shrink-0">
+                            🗑️
+                        </button>
+                    </div>
+                    <div class="flex gap-2">
+                        <input type="text" value="${c.note || ''}" onchange="updateChamberNote('${c.id}', this.value)" 
+                               placeholder="Примечание (напр. Созревание)"
+                               class="flex-1 bg-slate-900/60 border border-slate-800/80 p-1.5 rounded-lg text-xs text-slate-300 focus:outline-none focus:border-amber-400">
+                        <input type="number" value="${c.capacity || 1000}" onchange="updateChamberCapacity('${c.id}', this.value)" 
+                               placeholder="Макс кор"
+                               title="Максимальная вместимость в коробках"
+                               class="w-20 bg-slate-900/60 border border-slate-800/80 p-1.5 rounded-lg text-xs text-emerald-300 font-mono focus:outline-none focus:border-amber-400">
+                    </div>
+                `;
+                listEl.appendChild(item);
+            });
+        }
+
+        function saveNewChamber() {
+            const nameInput = document.getElementById('newChamberName');
+            const noteInput = document.getElementById('newChamberNote');
+            const capInput = document.getElementById('newChamberCapacity');
+            
+            const name = nameInput.value.trim();
+            const note = noteInput.value.trim();
+            const capacity = parseInt(capInput.value) || 1000;
+            
+            if (!name) {
+                alert('Введите название камеры!');
+                return;
+            }
+
+            const newId = 'c_' + Date.now();
+            chambers.push({ id: newId, name: name, note: note, capacity: capacity });
+            nameInput.value = '';
+            noteInput.value = '';
+            capInput.value = '';
+
+            persistData();
+            renderChamberOptions();
+            currentChamberId = newId;
+            chamberSelectEl.value = newId;
+            renderManageChambersList();
+            switchChamber();
+        }
+
+        function updateChamberName(id, newName) {
+            const name = newName.trim();
+            if (!name) return;
+            const c = chambers.find(item => item.id === id);
+            if (c) {
+                c.name = name;
+                persistData();
+                renderChamberOptions();
+                updateChamberMiniSummary();
+            }
+        }
+
+        function updateChamberNote(id, newNote) {
+            const c = chambers.find(item => item.id === id);
+            if (c) {
+                c.note = newNote.trim();
+                persistData();
+                renderChamberOptions();
+                updateChamberMiniSummary();
+            }
+        }
+
+        function updateChamberCapacity(id, newCap) {
+            const cap = parseInt(newCap);
+            if (isNaN(cap) || cap <= 0) return;
+            const c = chambers.find(item => item.id === id);
+            if (c) {
+                c.capacity = cap;
+                persistData();
+                updateChamberMiniSummary();
+            }
+        }
+
+        function deleteChamber(id) {
+            if (chambers.length <= 1) {
+                alert('Нельзя удалить единственную камеру!');
+                return;
+            }
+
+            if (confirm('Удалить эту камеру?')) {
+                chambers = chambers.filter(c => c.id !== id);
+                delete state[id];
+
+                if (currentChamberId === id) {
+                    currentChamberId = chambers[0].id;
+                }
+
+                persistData();
+                renderChamberOptions();
+                renderManageChambersList();
+                switchChamber();
+            }
+        }
+
+        let recognition = null;
+        let isListening = false;
+
+        if ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window) {
+            const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+            recognition = new SpeechRecognition();
+            recognition.lang = 'ru-RU';
+            recognition.continuous = false;
+            recognition.interimResults = false;
+
+            recognition.onstart = function() {
+                isListening = true;
+                const micBtn = document.getElementById('micBtn');
+                micBtn.classList.add('bg-rose-600', 'text-white', 'animate-pulse');
+                micBtn.classList.remove('bg-slate-800', 'text-amber-400');
+            };
+
+            recognition.onend = function() {
+                isListening = false;
+                const micBtn = document.getElementById('micBtn');
+                micBtn.classList.remove('bg-rose-600', 'text-white', 'animate-pulse');
+                micBtn.classList.add('bg-slate-800', 'text-amber-400');
+            };
+
+            recognition.onresult = function(event) {
+                const transcript = event.results[0][0].transcript.toLowerCase();
+                let processed = transcript
+                    .replace(/на/g, '*')
+                    .replace(/умножить на/g, '*')
+                    .replace(/x/g, '*');
+                document.getElementById('batchInput').value = processed;
+            };
+
+            recognition.onerror = function(event) {
+                alert('Ошибка голосового ввода: ' + event.error);
+            };
+        }
+
+        function toggleVoiceRecognition() {
+            if (!recognition) {
+                alert('Ваш браузер не поддерживает голосовой ввод.');
+                return;
+            }
+            if (isListening) recognition.stop();
+            else recognition.start();
+        }
+
+        initApp();
+    </script>
+</body>
+</html>
